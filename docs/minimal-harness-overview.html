@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>minimal-harness スキルの概要</title>
+<style>
+  :root { --fg:#1f2328; --muted:#656d76; --line:#d0d7de; --bg-soft:#f6f8fa; --accent:#0969da; --ok:#116329; --warn:#7d4e00; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, "Yu Gothic UI", "Hiragino Sans", sans-serif; color: var(--fg); line-height: 1.7; margin: 0; }
+  main { max-width: 56rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.75rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.25rem; margin: 2.75rem 0 .75rem; padding-bottom: .35rem; border-bottom: 1px solid var(--line); }
+  h3 { font-size: 1rem; margin: 1.5rem 0 .4rem; }
+  p { margin: .5rem 0; }
+  code { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 4px; padding: .05rem .35rem; font-size: .88em; }
+  .lead { color: var(--muted); margin-bottom: 1.5rem; }
+  .callout { background: var(--bg-soft); border-left: 4px solid var(--accent); padding: .75rem 1rem; border-radius: 0 6px 6px 0; margin: 1rem 0; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin: 1rem 0; padding: 0; list-style: none; counter-reset: step; }
+  .flow li { counter-increment: step; border: 1px solid var(--line); border-radius: 8px; padding: .75rem; position: relative; font-size: .92rem; }
+  .flow li::before { content: counter(step); display: inline-block; width: 1.6rem; height: 1.6rem; line-height: 1.6rem; text-align: center; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; margin-bottom: .4rem; }
+  .flow strong { display: block; margin-bottom: .2rem; }
+  .flow .by { color: var(--muted); font-size: .8rem; margin-top: .4rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: .75rem 0; }
+  th, td { border-bottom: 1px solid var(--line); padding: .5rem .6rem; text-align: left; vertical-align: top; }
+  th { background: var(--bg-soft); font-size: .82rem; }
+  .badge { display: inline-block; border-radius: 1rem; padding: .05rem .6rem; font-size: .78rem; font-weight: 600; white-space: nowrap; }
+  .ok { background: #dafbe1; color: var(--ok); } .ng { background: #eaeef2; color: #57606a; } .warn { background: #fff8c5; color: var(--warn); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: .75rem 1rem; }
+  .card h3 { margin-top: 0; }
+  ul { margin: .4rem 0; padding-left: 1.3rem; }
+  .small { color: var(--muted); font-size: .85rem; }
+  pre { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 6px; padding: .75rem 1rem; overflow-x: auto; font-size: .85rem; }
+  @media (max-width: 40rem) { .flow, .cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+
+<h1>minimal-harness</h1>
+<p class="lead">既存プロジェクトに、AIコーディングエージェント用の「最小のハーネス」を設計するスキル。対象は Claude Code / Codex / Cursor / GitHub Copilot。</p>
+
+<div class="callout">
+  <strong>一言でいうと:</strong> ハーネスを「作り込む」スキルではなく、<strong>「足さずに済ませる」ためのスキル</strong>です。
+  いまのリポジトリを調べ、足りないものを人が選び、選ばれたものだけを設計します。何も足さない、が答えになることもあります。
+</div>
+
+<h2>なぜ作るのか</h2>
+<p>AIに「ハーネスを実装して」と頼むと、全体像を先に設計してしまい、過剰な構成になりがちです。その結果、待ち時間が増え、「そもそもハーネスは要るのか」と感じる状態になります。</p>
+<p>このスキルは、次の考え方でそれを避けます。</p>
+<ul>
+  <li><strong>まず調べる。</strong>調べている間は何も作らない。</li>
+  <li><strong>選ぶのは人。</strong>足りないものを全部やるのではなく、選ばれたものだけ扱う。</li>
+  <li><strong>観測した失敗にだけ対応する。</strong>想像上のリスクには部品を足さない。</li>
+  <li><strong>提案は3点まで。</strong>設計だけして、実装は別の作業にする。</li>
+  <li><strong>待ち時間のコストを書く。</strong>部品ごとに、増える待ち時間を見積もる。</li>
+</ul>
+
+<h2>全体の流れ</h2>
+<ol class="flow">
+  <li><strong>棚卸し</strong>スクリプトでリポジトリを調べ、結果をHTMLに出力する。<div class="by">自動(読み取りのみ)</div></li>
+  <li><strong>選ぶ</strong>足りない項目から、一緒に取り組むものと、最近のAIのミスを選ぶ。<div class="by">あなたが選択(複数選択)</div></li>
+  <li><strong>設計</strong>選ばれたものだけを、軽い手段から順に設計する。<div class="by">AI</div></li>
+  <li><strong>設計メモ</strong>1ページ以内で出力する。実装は確認してから別作業で行う。<div class="by">AI → あなたが確認</div></li>
+</ol>
+
+<h2>1. 棚卸し(スクリプトで毎回同じ形)</h2>
+<p><code>skills/minimal-harness/scripts/audit.mjs</code> を対象リポジトリで実行します。依存パッケージなしの Node スクリプトで、チェックと出力形式を固定しているので、結果は毎回同じ形になります。</p>
+<ul>
+  <li>結果は <code>.harness-audit/index.html</code> に出力されます(実行日時は JST)。</li>
+  <li><code>.harness-audit/</code> には <code>.gitignore</code>(中身は <code>*</code>)が置かれ、git の対象外になります。対象リポジトリの <code>.gitignore</code> は変更しません。</li>
+  <li>標準出力に区分ごとのサマリが出て、これが次の「選ぶ」ステップの材料になります。</li>
+</ul>
+
+<h3>チェック項目(6区分・21項目)</h3>
+<table>
+  <thead><tr><th style="width:7rem">区分</th><th>項目</th></tr></thead>
+  <tbody>
+    <tr><td>指示</td><td>AGENTS.md(行数・検証コマンドの記述) / CLAUDE.md(<code>@AGENTS.md</code> のみか) / Cursor ルール / Copilot 指示 / 指示の重複</td></tr>
+    <tr><td>検証</td><td>テスト / lint / 型チェック / ビルド / CI / コミット前チェック</td></tr>
+    <tr><td>拡張</td><td>skills / hooks / サブエージェント / MCP</td></tr>
+    <tr><td>安全</td><td>権限設定 / 読み書き禁止(deny。<code>.env</code> 系を含むか)</td></tr>
+    <tr><td>レビュー</td><td>AIレビュー(確率的チェック) / 別セッションでの実行 / セキュリティレビュー</td></tr>
+    <tr><td>進行管理</td><td>タスク管理(作業の順番)</td></tr>
+  </tbody>
+</table>
+<p>状態は <span class="badge ok">あり</span> <span class="badge warn">要改善</span> <span class="badge ng">なし</span> の3つです。</p>
+
+<h3>「別セッションでの実行」の見方</h3>
+<table>
+  <thead><tr><th>形式</th><th>扱い</th><th>理由</th></tr></thead>
+  <tbody>
+    <tr><td>CI でAIレビューを実行</td><td><span class="badge ok">あり</span></td><td>作業とは完全に別のセッションで動く</td></tr>
+    <tr><td>サブエージェント</td><td><span class="badge warn">要改善</span></td><td>別コンテキストだが、同じセッション内</td></tr>
+    <tr><td>skills / commands</td><td><span class="badge warn">要改善</span></td><td>作業と同じセッション内で動く</td></tr>
+    <tr><td>AIレビュー自体がない</td><td><span class="badge ng">なし</span></td><td>—</td></tr>
+  </tbody>
+</table>
+
+<h2>2. 一緒に取り組むものを選ぶ</h2>
+<p>棚卸しのあと、AskUserQuestion で次の2問を1回で聞きます。どちらも複数選択です。</p>
+<div class="cols">
+  <div class="card">
+    <h3>問1: どのハーネスを一緒に設計しますか</h3>
+    <ul>
+      <li>「なし」「要改善」だった項目から、軽い順に最大3つ</li>
+      <li>4つ目は必ず「今は何も足さない」</li>
+      <li>各選択肢に「何が良くなるか」と「増える待ち時間」を表示</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>問2: 最近、AIが繰り返したミスはありますか</h3>
+    <ul>
+      <li>検証コマンドを実行しない</li>
+      <li>プロジェクトの規約を守らない</li>
+      <li>頼んでいない箇所まで変更する</li>
+      <li>特になし</li>
+    </ul>
+  </div>
+</div>
+<p class="small">「今は何も足さない」が選ばれた場合、または問2が「特になし」で問1も軽いものだけの場合は、その旨を報告して終わります。</p>
+
+<h2>3. 設計(軽い手段から選ぶ)</h2>
+<p>選ばれたものについて、次の順で最初に効く手段を選びます。</p>
+<table>
+  <thead><tr><th style="width:2.5rem">#</th><th>手段</th><th>増える負担</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>既存コマンドを指示ファイルに1行書く</td><td>ほぼなし</td></tr>
+    <tr><td>2</td><td>指示ファイルにルールを1〜2行足す</td><td>ほぼなし</td></tr>
+    <tr><td>3</td><td>既存のテストや lint を、AIが必ず走らせるよう明記する</td><td>実行時間分</td></tr>
+    <tr><td>4</td><td>hooks(人が忘れても決定的に止めたい場合だけ)</td><td>毎回の実行時間</td></tr>
+    <tr><td>5</td><td>skills / サブエージェント(1〜4で解決しなかった場合だけ)</td><td>ターン数・待ち時間が増えやすい</td></tr>
+  </tbody>
+</table>
+
+<h3>4ツールの共通化</h3>
+<ul>
+  <li><code>AGENTS.md</code> を唯一の正とする。</li>
+  <li><code>CLAUDE.md</code> は <code>@AGENTS.md</code> の1行にする(Claude Code は CLAUDE.md があると、それだけを読むため)。</li>
+  <li>Cursor と Copilot は AGENTS.md を読む設定を優先し、専用ファイルは作らない。</li>
+  <li>ツール固有の機能は、必要な失敗が出たときだけ使う。</li>
+</ul>
+
+<h2>4. 出力: 設計メモ(1ページ以内)</h2>
+<table>
+  <thead><tr><th>選ばれたもの</th><th>防ぐ失敗</th><th>手段(番号)</th><th>置く場所</th><th>増える待ち時間</th></tr></thead>
+  <tbody><tr><td class="small" colspan="5">選ばれなかったものは「今回は扱わない」と一覧にします。実装するかどうかは、確認してから別の作業として行います。</td></tr></tbody>
+</table>
+
+<h2>初回で提案しないもの</h2>
+<ul>
+  <li>サブエージェントによる多段レビュー</li>
+  <li>実装前の計画フェーズの自動化</li>
+  <li>全タスクで走るフック</li>
+  <li>100行を超える指示ファイル</li>
+  <li>ツールごとに別々に管理する同内容の指示ファイル</li>
+</ul>
+
+<h2>ツールごとの配置場所(確認結果)</h2>
+<p class="small">2026-12-08 時点。Claude Code / Codex / Copilot は公式ドキュメントで確認。Cursor は変更履歴・公式ブログ・スタッフ発言で確認(ドキュメント本文は取得できず)。</p>
+<table>
+  <thead><tr><th>項目</th><th>Claude Code</th><th>Codex</th><th>Cursor ※</th><th>Copilot</th></tr></thead>
+  <tbody>
+    <tr><td>skills</td><td><code>.claude/skills/</code></td><td><code>.agents/skills/</code></td><td><code>.cursor/skills/</code></td><td><code>.github/skills/</code><br><code>.agents/skills/</code></td></tr>
+    <tr><td>hooks</td><td><code>.claude/settings.json</code> の <code>hooks</code></td><td><code>.codex/hooks.json</code></td><td><code>.cursor/hooks.json</code></td><td><code>.github/hooks/*.json</code>(プレビュー)</td></tr>
+    <tr><td>サブエージェント</td><td><code>.claude/agents/</code></td><td><code>.codex/agents/*.toml</code></td><td><code>.cursor/agents/</code></td><td><code>.github/agents/*.agent.md</code></td></tr>
+    <tr><td>権限設定</td><td><code>.claude/settings.json</code> の <code>permissions</code></td><td><code>.codex/config.toml</code></td><td><code>.cursor/cli.json</code></td><td>リポジトリ内ファイルなし</td></tr>
+    <tr><td>読み書き禁止</td><td><code>permissions.deny</code></td><td><code>[permissions.*.filesystem]</code> の <code>deny</code></td><td><code>.cursorignore</code></td><td>GitHub の設定画面(ファイルでは判定不可)</td></tr>
+    <tr><td>MCP</td><td><code>.mcp.json</code></td><td><code>.codex/config.toml</code></td><td><code>.cursor/mcp.json</code></td><td><code>.mcp.json</code></td></tr>
+    <tr><td>指示ファイル</td><td><code>CLAUDE.md</code><br>(なければ AGENTS.md)</td><td><code>AGENTS.md</code></td><td><code>.cursor/rules/</code><br>AGENTS.md</td><td><code>.github/copilot-instructions.md</code><br>AGENTS.md</td></tr>
+  </tbody>
+</table>
+
+<h3>知っておくべき制限</h3>
+<ul>
+  <li>Codex の <code>.codex/</code> 配下は、信頼済みプロジェクトでのみ読み込まれます。</li>
+  <li>Codex の deny は、起動時点で存在するファイルだけが対象です。</li>
+  <li>Copilot の Content exclusion と自動コードレビューは GitHub 側の設定で、リポジトリのファイルからは判定できません。</li>
+  <li>Cursor の <code>.cursor/permissions.json</code> の allowlist は、プロジェクト側で無視されるという報告があります。</li>
+  <li>リポジトリ外のタスク管理(Issue、プロジェクトボード)は判定できません。</li>
+</ul>
+
+<h2>ファイル構成</h2>
+<pre>skills/minimal-harness/
+├── SKILL.md            スキル本体(手順と原則)
+└── scripts/audit.mjs   棚卸しスクリプト(チェックとHTML出力)
+
+対象リポジトリ側に出力されるもの:
+.harness-audit/
+├── index.html          棚卸し結果(毎回同じフォーマット)
+└── .gitignore          中身は「*」。フォルダ全体が git の対象外になる</pre>
+
+</main>
+</body>
+</html>
